@@ -86,35 +86,61 @@ async fn main() {
     let mut stars = make_stars();
     // the first one is the middle of the galaxy
     let mut holes = vec![(0.0, 0.0)];
+    let mut paused = false;
+    let mut zoom = 1.0;
 
     loop {
         let mid_x = screen_width() / 2.0;
         let mid_y = screen_height() / 2.0;
 
+        // space to pause
+        if is_key_pressed(KeyCode::Space) {
+            paused = !paused;
+        }
+
+        // scroll to zoom, but not too far in or out
+        let scroll = mouse_wheel().1;
+        if scroll > 0.0 {
+            zoom *= 1.05;
+        }
+        if scroll < 0.0 {
+            zoom /= 1.05;
+        }
+        zoom = clamp(zoom, 0.2, 5.0);
+
         // click to add a black hole
+        // divide by zoom so it goes where the mouse is
         if is_mouse_button_pressed(MouseButton::Left) {
             let (x, y) = mouse_position();
-            holes.push((x - mid_x, y - mid_y));
+            holes.push(((x - mid_x) / zoom, (y - mid_y) / zoom));
         }
 
         // r starts over
         if is_key_pressed(KeyCode::R) {
             stars = make_stars();
             holes = vec![(0.0, 0.0)];
+            zoom = 1.0;
+            paused = false;
         }
 
         // time since the last frame, capped so lag doesn't mess it up
         let dt = get_frame_time().min(0.03);
-        move_stars(&mut stars, &holes, dt);
+        if !paused {
+            move_stars(&mut stars, &holes, dt);
+        }
 
         clear_background(BLACK);
         for star in &stars {
-            draw_rectangle(mid_x + star.x, mid_y + star.y, 1.5, 1.5, star.color);
+            let x = mid_x + star.x * zoom;
+            let y = mid_y + star.y * zoom;
+            draw_rectangle(x, y, 1.5, 1.5, star.color);
         }
         for hole in &holes {
-            draw_circle_lines(mid_x + hole.0, mid_y + hole.1, 6.0, 2.0, WHITE);
+            let x = mid_x + hole.0 * zoom;
+            let y = mid_y + hole.1 * zoom;
+            draw_circle_lines(x, y, 6.0, 2.0, WHITE);
         }
-        draw_text("click to add a black hole, r to restart", 10.0, 20.0, 20.0, WHITE);
+        draw_text("click: black hole   scroll: zoom   space: pause   r: restart", 10.0, 20.0, 20.0, WHITE);
 
         next_frame().await;
     }
